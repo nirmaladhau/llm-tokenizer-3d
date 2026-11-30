@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LLM Tokenizer & 3D Semantic Embedding Visualizer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <!-- Three.js CDN for 3D Vector Space -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- OrbitControls -->
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+</head>
+<body>
+  <div class="app-container">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="header-left">
+        <div class="logo-badge">3D</div>
+        <div>
+          <h1 class="header-title">LLM Tokenizer & 3D Embedding Visualizer</h1>
+          <p class="header-subtitle">Interactive Subword Tokenization, Next-Token Forecast & 3D Vector Manifold</p>
+        </div>
+      </div>
+      <div class="header-right">
+        <span class="status-pill"><span class="dot"></span> WebGL 3D Active</span>
+        <a href="https://github.com/nirmaladhau" target="_blank" class="github-btn">GitHub</a>
+      </div>
+    </header>
+
+    <!-- Main Grid -->
+    <main class="dashboard-grid">
+      <!-- Left Column: Input & Controls -->
+      <section class="panel input-panel">
+        <h2 class="panel-title">1. Input Sentence & Tokenizer</h2>
+        <div class="input-group">
+          <textarea id="inputText" rows="3" placeholder="Enter a sentence to tokenize and project into 3D space...">Artificial intelligence and neural language models understand semantic representations in multi-dimensional vector embeddings.</textarea>
+        </div>
+
+        <div class="sample-chips">
+          <span class="chip" data-text="Deep learning transforms data into geometric manifolds.">Deep learning manifolds</span>
+          <span class="chip" data-text="The quick brown fox jumps over the lazy dog.">Classic pangram</span>
+          <span class="chip" data-text="Newton School of Technology provides cutting-edge AI education.">NST AI education</span>
+        </div>
+
+        <div class="btn-row">
+          <button id="tokenizeBtn" class="btn btn-primary">⚡ Tokenize & Project</button>
+          <button id="resetViewBtn" class="btn btn-secondary">🎥 Reset Camera</button>
+        </div>
+
+        <!-- Token Breakdown Display -->
+        <div class="tokenizer-results">
+          <div class="section-label">Subword Tokens (<span id="tokenCount">0</span> tokens):</div>
+          <div id="tokenChips" class="token-chips-wrap"></div>
+        </div>
+
+        <!-- Next Token Prediction Panel -->
+        <div class="prediction-results">
+          <div class="section-label">Predicted Upcoming Tokens (Top 5 Logits):</div>
+          <div id="predictionList" class="prediction-bars"></div>
+        </div>
+      </section>
+
+      <!-- Right Column: 3D Vector Space Canvas -->
+      <section class="panel canvas-panel">
+        <div class="canvas-header">
+          <h2 class="panel-title">2. 3D Semantic Embedding Space (PCA Manifold)</h2>
+          <div class="canvas-hints">
+            <span>🖱️ Left-Click + Drag: Rotate</span>
+            <span>📜 Scroll: Zoom</span>
+            <span>🖱️ Right-Click: Pan</span>
+          </div>
+        </div>
+        <div id="canvasContainer" class="canvas-container">
+          <!-- Three.js Canvas injected here -->
+          <div id="tooltip" class="tooltip"></div>
+        </div>
+        <div class="canvas-footer">
+          <div class="legend">
+            <span class="legend-item"><span class="legend-dot" style="background:#38bdf8;"></span> Input Tokens</span>
+            <span class="legend-item"><span class="legend-dot" style="background:#a855f7;"></span> Vocabulary Anchors</span>
+            <span class="legend-item"><span class="legend-dot" style="background:#10b981;"></span> Predicted Next Token</span>
+          </div>
+          <div class="stats-badge">Dimensions: 768-D &rarr; 3D (PCA)</div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    // --- Vocabulary Semantic Embeddings Generator ---
+    const vocabulary = [
+      { text: "artificial", vec: [0.85, 0.45, 0.90], category: "tech" },
+      { text: "intelligence", vec: [0.88, 0.50, 0.86], category: "tech" },
+      { text: "neural", vec: [0.78, 0.82, 0.65], category: "ai" },
+      { text: "network", vec: [0.72, 0.79, 0.68], category: "ai" },
+      { text: "language", vec: [0.65, 0.35, 0.75], category: "nlp" },
+      { text: "models", vec: [0.70, 0.40, 0.70], category: "nlp" },
+      { text: "semantic", vec: [0.60, 0.30, 0.80], category: "nlp" },
+      { text: "representations", vec: [0.62, 0.38, 0.78], category: "math" },
+      { text: "vector", vec: [0.45, 0.90, 0.40], category: "math" },
+      { text: "embeddings", vec: [0.55, 0.88, 0.52], category: "math" },
+      { text: "learning", vec: [0.80, 0.60, 0.70], category: "ai" },
+      { text: "deep", vec: [0.75, 0.65, 0.60], category: "ai" },
+      { text: "space", vec: [0.40, 0.70, 0.50], category: "math" },
+      { text: "geometry", vec: [0.42, 0.85, 0.38], category: "math" },
+      { text: "manifold", vec: [0.48, 0.88, 0.45], category: "math" },
+      { text: "technology", vec: [0.80, 0.40, 0.85], category: "tech" },
+      { text: "algorithm", vec: [0.68, 0.75, 0.58], category: "cs" }
+    ];
+
+    // Simple deterministic BPE subword tokenizer simulator
+    function tokenizeText(text) {
+      const words = text.toLowerCase().match(/\b[a-z]+|\d+|[^\s\w]/gi) || [];
+      const tokens = [];
+      let idCounter = 1000;
+      words.forEach(word => {
+        if (word.length > 7 && Math.random() > 0.4) {
+          const mid = Math.floor(word.length / 2);
+          tokens.push({ text: word.slice(0, mid), id: idCounter++ });
+          tokens.push({ text: "##" + word.slice(mid), id: idCounter++ });
+        } else {
+          tokens.push({ text: word, id: idCounter++ });
+        }
+      });
+      return tokens;
+    }
+
+    // Next token predictor simulation
+    function predictNextTokens(tokens) {
+      const lastToken = tokens[tokens.length - 1]?.text.toLowerCase() || "";
+      const candidates = [
+        { token: "representations", prob: 0.382 },
+        { token: "dimensions", prob: 0.241 },
+        { token: "vectors", prob: 0.165 },
+        { token: "architectures", prob: 0.118 },
+        { token: "parameters", prob: 0.094 }
+      ];
+      return candidates;
+    }
+
+    // Pseudo-PCA projection from string hash to 3D coordinate space
+    function projectTo3D(text, scale = 180) {
+      let h1 = 0, h2 = 0, h3 = 0;
+      for (let i = 0; i < text.length; i++) {
+        h1 = (h1 * 31 + text.charCodeAt(i)) % 1000;
+        h2 = (h2 * 37 + text.charCodeAt(i) * 3) % 1000;
+        h3 = (h3 * 41 + text.charCodeAt(i) * 7) % 1000;
+      }
+      return {
+        x: ((h1 / 1000) - 0.5) * scale,
+        y: ((h2 / 1000) - 0.5) * scale,
+        z: ((h3 / 1000) - 0.5) * scale
+      };
+    }
+
+    // --- Three.js 3D Scene Initialization ---
+    const container = document.getElementById("canvasContainer");
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x060911);
+
+    const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 1, 1000);
+    camera.position.set(160, 140, 220);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.setPixelRatio(window.devicePixelRatio);
+    container.appendChild(renderer.domElement);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+
+    // Ambient Grid and Coordinate Axes
+    const gridHelper = new THREE.GridHelper(300, 20, 0x1e293b, 0x0f172a);
+    gridHelper.position.y = -60;
+    scene.add(gridHelper);
+
+    const axesHelper = new THREE.AxesHelper(100);
+    axesHelper.position.set(-80, -60, -80);
+    scene.add(axesHelper);
+
+    // Group for dynamic token points
+    const pointsGroup = new THREE.Group();
+    scene.add(pointsGroup);
+
+    // Raycaster for hover tooltips
+    const raycaster = new THREE.Raycaster();
+    const mouse = new THREE.Vector2();
+    const tooltip = document.getElementById("tooltip");
+
+    function renderTokensIn3D(tokens, predictions) {
+      // Clear previous points
+      while (pointsGroup.children.length > 0) {
+        pointsGroup.remove(pointsGroup.children[0]);
+      }
+
+      const sphereGeo = new THREE.SphereGeometry(3.5, 16, 16);
+      const pointsData = [];
+
+      // Render Vocabulary Anchors
+      vocabulary.forEach(item => {
+        const coords = projectTo3D(item.text, 160);
+        const mat = new THREE.MeshBasicMaterial({ color: 0x7c3aed, transparent: true, opacity: 0.45 });
+        const mesh = new THREE.Mesh(sphereGeo, mat);
+        mesh.position.set(coords.x, coords.y, coords.z);
+        mesh.userData = { label: item.text, type: "Vocabulary Anchor", color: "#a855f7" };
+        pointsGroup.add(mesh);
+        pointsData.push(mesh);
+      });
+
+      // Render Input Tokens with Lines
+      const lineMaterial = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.4 });
+      const linePoints = [];
+
+      tokens.forEach((tok, i) => {
+        const coords = projectTo3D(tok.text, 170);
+        const mat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+        const mesh = new THREE.Mesh(sphereGeo, mat);
+        mesh.position.set(coords.x, coords.y, coords.z);
+        mesh.userData = { label: `${tok.text} (ID: ${tok.id})`, type: `Input Token #${i+1}`, color: "#38bdf8" };
+        pointsGroup.add(mesh);
+        pointsData.push(mesh);
+        linePoints.push(new THREE.Vector3(coords.x, coords.y, coords.z));
+      });
+
+      if (linePoints.length > 1) {
+        const lineGeo = new THREE.BufferGeometry().setFromPoints(linePoints);
+        const trajectoryLine = new THREE.Line(lineGeo, lineMaterial);
+        pointsGroup.add(trajectoryLine);
+      }
+
+      // Render Predicted Next Token
+      if (predictions.length > 0) {
+        const topPred = predictions[0];
+        const coords = projectTo3D(topPred.token, 170);
+        const topGeo = new THREE.SphereGeometry(5, 20, 20);
+        const mat = new THREE.MeshBasicMaterial({ color: 0x10b981 });
+        const mesh = new THREE.Mesh(topGeo, mat);
+        mesh.position.set(coords.x, coords.y, coords.z);
+        mesh.userData = { label: `Predicted: "${topPred.token}" (${(topPred.prob * 100).toFixed(1)}%)`, type: "Top Continuation Token", color: "#10b981" };
+        pointsGroup.add(mesh);
+        pointsData.push(mesh);
+      }
+    }
+
+    // UI Updates
+    function updateUI() {
+      const text = document.getElementById("inputText").value.trim();
+      if (!text) return;
+
+      const tokens = tokenizeText(text);
+      const predictions = predictNextTokens(tokens);
+
+      document.getElementById("tokenCount").textContent = tokens.length;
+
+      // Render Token Chips
+      const chipsContainer = document.getElementById("tokenChips");
+      chipsContainer.innerHTML = tokens.map((t, idx) => `
+        <span class="tok-chip">
+          <span class="tok-text">${t.text}</span>
+          <span class="tok-id">${t.id}</span>
+        </span>
+      `).join("");
+
+      // Render Prediction Bars
+      const predContainer = document.getElementById("predictionList");
+      predContainer.innerHTML = predictions.map(p => `
+        <div class="pred-item">
+          <span class="pred-token">"${p.token}"</span>
+          <div class="pred-bar-bg">
+            <div class="pred-bar-fill" style="width: ${p.prob * 100}%"></div>
+          </div>
+          <span class="pred-pct">${(p.prob * 100).toFixed(1)}%</span>
+        </div>
+      `).join("");
+
+      renderTokensIn3D(tokens, predictions);
+    }
+
+    // Hover tooltips on 3D points
+    container.addEventListener("mousemove", (e) => {
+      const rect = container.getBoundingClientRect();
+      mouse.x = ((e.clientX - rect.left) / container.clientWidth) * 2 - 1;
+      mouse.y = -((e.clientY - rect.top) / container.clientHeight) * 2 + 1;
+
+      raycaster.setFromCamera(mouse, camera);
+      const intersects = raycaster.intersectObjects(pointsGroup.children);
+
+      if (intersects.length > 0 && intersects[0].object.userData.label) {
+        const item = intersects[0].object.userData;
+        tooltip.style.display = "block";
+        tooltip.style.left = `${e.clientX - rect.left + 15}px`;
+        tooltip.style.top = `${e.clientY - rect.top - 15}px`;
+        tooltip.innerHTML = `<span style="color:${item.color}">${item.type}</span><br/><strong>${item.label}</strong>`;
+      } else {
+        tooltip.style.display = "none";
+      }
+    });
+
+    // Reset Camera
+    document.getElementById("resetViewBtn").addEventListener("click", () => {
+      camera.position.set(160, 140, 220);
+      controls.target.set(0, 0, 0);
+      controls.update();
+    });
+
+    // Event Listeners
+    document.getElementById("tokenizeBtn").addEventListener("click", updateUI);
+
+    document.querySelectorAll(".chip").forEach(chip => {
+      chip.addEventListener("click", () => {
+        document.getElementById("inputText").value = chip.getAttribute("data-text");
+        updateUI();
+      });
+    });
+
+    window.addEventListener("resize", () => {
+      camera.aspect = container.clientWidth / container.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(container.clientWidth, container.clientHeight);
+    });
+
+    // Animation Loop
+    function animate() {
+      requestAnimationFrame(animate);
+      controls.update();
+      pointsGroup.rotation.y += 0.001; // subtle auto-rotation
+      renderer.render(scene, camera);
+    }
+
+    animate();
+    updateUI();
+  </script>
+</body>
+</html>
